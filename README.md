@@ -1,71 +1,125 @@
-# Signal · Service health
+# Signal · Service health dashboard
 
-**Turn service data into decisions.**
+**Turn service data into decisions.** Signal helps an operations lead decide which of eight services to investigate first. It covers October 1–30, 2026.
 
-Signal gives an operations lead a first look at eight services over October 1–30, 2026. The source is a fixed snapshot. No credentials, database, or external API are needed.
+**Start with Search.** The 30-day error rate across all services was 0.38%. In the final week, Search handled **15% of requests** but accounted for **67% of errors**.
 
-**Start with search.** The overall error rate is 0.38%, but search went from 0.69% in the first 23 days to 2.70% in the final seven. Its average daily P95 rose from 271 ms to 1,059 ms. Select **Inspect search** and switch to **P95 latency** to see when the slowdown began. The data identifies symptoms. It cannot establish the cause.
+| Search | Oct 1–23 | Oct 24–30 |
+| --- | ---: | ---: |
+| Error rate | 0.69% | 2.70% |
+| Average daily P95 latency | 271 ms | 1,059 ms |
 
 ## Run locally
 
-Use Node.js 22 or 24 with npm. From this directory run
+With Node.js 22 or 24 and npm installed, run this command from the repository root.
 
 ```sh
 npm start
 ```
 
-Open [localhost:5173](http://localhost:5173). Leave ports 5173 and 3000 free. Stop both servers with Ctrl+C.
+Open [localhost:5173](http://localhost:5173). The first run installs dependencies from the lockfiles using the npm registry or local cache. Leave ports `5173` and `3000` free. **Ctrl+C** stops both servers. No database, credentials or `.env` file are required.
 
-On first use, `setup.cjs` installs missing dependencies with `npm ci` from the three lockfiles. This needs npm registry access or a populated cache. Later starts skip installation when all direct packages are present. After changing lockfiles, use `npm run install:all` for a clean reinstall.
+![Signal shows the final week shaded on the trend chart and the Search warning alongside it.](docs/images/desktop.png)
 
-## Using the page
+<details>
+<summary>Mobile preview</summary>
 
-- **Total requests** shows demand, **error rate** shows the share of requests that failed and **total cost** shows spend in USD. The small charts show each metric by day on its own scale.
-- Search by service or region. The dropdown and inclusive date range narrow the same records across the whole page. **Reset filters** restores the complete snapshot.
-- Hover or focus a chart legend item to highlight its line. Select a legend item or service name to inspect it. Select the single remaining service again to show all services for those dates.
-- The shaded area marks the seven days used for a warning. On a phone, **View alert** jumps to the comparison. The table puts degrading services first and can be sorted by any column.
-- **Data notes** explains the data assumptions and alert rules inside the dashboard.
+<img src="docs/images/mobile.png" width="320" alt="Mobile dashboard with the View alert shortcut, chart controls and Search comparison">
+
+</details>
+
+## A quick walkthrough
+
+1. Select **Inspect search** and switch to **P95 latency**. The daily P95 reaches 1,389 ms on October 30. Switch to **Requests** to compare traffic over the same dates.
+2. Select **Show all services**. Open the date picker, choose **Last 7 days** and apply. The status becomes **Limited history** because the filter excludes the earlier comparison period.
+3. **Reset filters** and search for `eu-west`. The cards, chart and table narrow to `reports` with 318,140 requests. Clear the search and sort by **Cost** to see which service costs the most.
+
+<details>
+<summary>Verify the 15% and 67% figures</summary>
+
+Compare the [Search summary](http://localhost:3000/api/summary?service=search&from=2026-10-24) with the [all-service summary](http://localhost:3000/api/summary?from=2026-10-24) for October 24–30. Search received 1,564,182 of 10,454,127 requests and recorded 42,156 of 62,655 errors. The snapshot shows where to investigate. Finding the cause would require logs or traces.
+
+</details>
 
 ## Data decisions
 
-The original [service-usage.json](backend/src/service-usage.json) stays intact. [The cleaner](backend/src/usage/data-cleaner.ts) produces 240 daily records from 241 input rows.
+The [cleaner](backend/src/usage/data-cleaner.ts) returns **240 daily readings from 241 rows** without editing the [source JSON](backend/src/service-usage.json). The same assumptions appear under **Data notes** in the dashboard.
 
-| Observation | Decision |
+| Observation | Handling |
 | --- | --- |
-| Two identical payments rows on October 12 | Keep one. Normalize case and whitespace, then compare the values for a date, service and region. Reject unknown conflicting rows instead of dropping one silently. |
-| Two different payments rows on October 19 | **Unconfirmed inference.** The normal payments row has 95,398 requests. The mixed-case row has 588,035 requests and a 46 ms P95. Only web-gateway is missing that day and its surrounding values fit. Count the latter row under web-gateway only when the known row and surrounding conditions match. Both rows contribute to the totals. Confirm the label with the data owner before relying on that service breakdown. |
-| Search cost is −$130.28 on October 9 | Assume a sign error and count $130.28. If it was a credit, the reported total is $260.56 too high. |
-| Missing P95 for media-resize on October 5 and auth-api on October 15 | Preserve nulls, leave gaps in the chart and skip missing readings in averages. |
-| A ledger row for October 25 appears out of sequence | Sort by date before returning records. |
+| Identical payments rows on Oct 12 | Normalize service and region names, then keep one copy. Reject unexpected conflicts for the same date, service and region. |
+| Two different payments rows on Oct 19 | **Unconfirmed label.** Keep 95,398 requests under `payments-api`. Count the `Payments-API` row (588,035 requests, 46 ms P95) under `web-gateway`. Its traffic and latency fit the only missing service that day. This exception applies only to the supplied pair. |
+| Search cost of `−$130.28` on Oct 9 | **Assumed sign error.** Count `$130.28`. If the entry was a credit, this overstates spend by `$260.56`. |
+| Missing P95 for `media-resize` on Oct 5 and `auth-api` on Oct 15 | Keep the gaps and exclude missing values from latency averages. |
+| Oct 25 ledger entry among Oct 26 rows | Sort all readings by date. |
 
-[The service](backend/src/usage/usage.service.ts) adds costs in cents. Error rate is total errors divided by total requests, so busy days have the right weight. With no requests the displayed rate is zero. The latency summary is the mean of daily P95 values. Computing a period-wide P95 would require the underlying latency distributions.
+<details>
+<summary><strong>Metrics and alert rules</strong></summary>
 
-A service is **Degrading** if its final seven calendar days have more than twice the earlier error rate and exceed 1%, or if their mean P95 more than doubles. Both periods must have at least seven distinct dates and nonzero total traffic. Otherwise the status is **Limited history**. A missing latency comparison leaves the error-rate check available. **Healthy** means neither comparison triggered an alert.
+- **Total requests** measures demand. **Error rate** is total errors divided by total requests, expressed as a percentage. With zero requests it displays 0%. **Total cost** sums integer cents before conversion to USD.
+- **P95** is the time within which 95% of requests finish. Signal averages the available daily P95s. A true percentile across the whole period would need the underlying latency distributions.
+- Signal compares the final seven calendar days with all earlier dates in view. A service is **Degrading** if its error rate more than doubles and exceeds 1%, or if its average P95 more than doubles.
+- **Limited history** means either period has fewer than seven distinct days or zero total traffic. If latency is missing for an entire period, only the error check runs. **Healthy** means no check triggered.
 
-## How it fits together
+</details>
 
-NestJS reads the file once at startup. React and Vite fetch filtered records and summaries together. Requests from superseded filter changes are cancelled. Recharts draws daily series. The supplied data has a single region per service per day.
+## How it works
 
-| Endpoint | Result |
+NestJS loads and cleans the file once at startup. Keeping 240 readings in memory makes filtering inexpensive. React requests readings and summaries together through Vite using the same filters. Search waits 240 ms after typing and cancels stale requests.
+
+| Where to look | Responsibility |
 | --- | --- |
-| [GET /api/services](http://localhost:3000/api/services) | Sorted service names |
-| [GET /api/usage](http://localhost:3000/api/usage?service=search&from=2026-10-24) | Cleaned rows including daily error rates |
-| [GET /api/summary](http://localhost:3000/api/summary?search=eu-west) | Totals, per-service comparisons, alerts and full dataset date bounds |
+| [Startup](setup.cjs) and [scripts](package.json) | Check dependencies and start both servers together |
+| [Controller](backend/src/usage/usage.controller.ts) and [service](backend/src/usage/usage.service.ts) | Validate filters, compute totals and compare periods |
+| [Shared types](backend/src/usage/usage.types.ts) and [API client](frontend/src/api.ts) | Keep TypeScript response shapes consistent across the API and UI |
+| [React page](frontend/src/App.tsx) and [components](frontend/src/components) | Coordinate filters, Recharts trends, alerts, sorting, empty results and retries |
 
-Usage and summary accept the same optional filters. Use `service` for an exact service, `search` for a service or region substring, and `from` and `to` for dates in YYYY-MM-DD format. Invalid ranges and repeated filter keys return HTTP 400.
+<details>
+<summary><strong>API reference and example response</strong></summary>
+
+| GET endpoint | Returns |
+| --- | --- |
+| [`/api/services`](http://localhost:3000/api/services) | Sorted service names |
+| [`/api/usage`](http://localhost:3000/api/usage?service=search&from=2026-10-30) | Cleaned daily readings with error rates |
+| [`/api/summary`](http://localhost:3000/api/summary) | Filtered totals, service comparisons, alerts and full dataset date bounds |
+
+Usage and summary accept `service` for an exact name, `search` for a service or region substring, and inclusive `from` and `to` dates in `YYYY-MM-DD` format. Invalid dates, reversed ranges and repeated filter keys return HTTP 400.
+
+```http
+GET /api/usage?service=search&from=2026-10-30
+```
+
+```json
+[
+  {
+    "date": "2026-10-30",
+    "service": "search",
+    "region": "ap-southeast-1",
+    "requests": 276439,
+    "errors": 9911,
+    "p95_ms": 1389,
+    "cost_usd": 132.04,
+    "error_rate": 3.5852
+  }
+]
+```
+
+</details>
 
 ## Verification
 
-| Command | What it checks |
+The unfiltered [summary](http://localhost:3000/api/summary) should report **44,817,354 requests**, **168,255 errors** (0.3754%) and **$16,990.56** in costs. Only Search should trigger an alert.
+
+| Command | Coverage |
 | --- | --- |
-| `npm test` | Jest tests for cleaning, the supplied file, calculations, thresholds, limited history and filters |
-| `npm run build` | Compiles the API, copies its JSON and produces a type-checked frontend build |
-| `npm run test:e2e` | Playwright checks the actual UI and API, including recovery, responsive layouts and an automated accessibility scan |
+| `npm test` | 22 Jest tests for [cleaning](backend/src/usage/data-cleaner.spec.ts), [calculations, thresholds and filters](backend/src/usage/usage.service.spec.ts) |
+| `npm run build` | Compile the backend, copy the dataset and build the type-checked frontend |
+| `npm run test:e2e` | 11 [Playwright checks](tests/dashboard.spec.ts) covering the UI, API, mobile layouts, failure recovery and a basic axe accessibility scan |
 
-For browser tests, first run `npm test` to ensure dependencies are installed, then `npx playwright install chromium` once. Alternatively use installed Chrome by setting `PW_CHANNEL=chrome` in your environment. In PowerShell use `$env:PW_CHANNEL='chrome'`. The suite starts the app if needed.
+For browser tests, run `npm test` first, then `npx playwright install chromium` once. To use installed Chrome instead, set `$env:PW_CHANNEL='chrome'` in PowerShell. The suite can start the dashboard itself.
 
-With no filters the expected totals are **44,817,354 requests**, **168,255 errors**, **0.3754%** before display rounding and **$16,990.56**. Only search triggers an alert.
+## What I would change
 
-## One thing I would change
+Request volume dips on weekends. With more history, I would compare each service with its own past performance on the same weekday. That would help reveal gradual slowdowns that never cross the doubling threshold.
 
-I would compare each service with its own historical range for the same weekday. The request chart shows regular weekend dips. A longer history would help distinguish ordinary weekly patterns from gradual slowdowns that never reach the current doubling threshold.
+**Development note.** I used Codex to inspect the data, build and refine the dashboard, and run the checks above.
