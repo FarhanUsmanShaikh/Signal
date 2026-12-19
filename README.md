@@ -19,6 +19,8 @@ npm start
 
 Open [localhost:5173](http://localhost:5173). The first run installs dependencies from the lockfiles using the npm registry or local cache. Leave ports `5173` and `3000` free. **Ctrl+C** stops both servers. No database, credentials or `.env` file are required.
 
+Open [Swagger UI](http://localhost:3000/api/docs) to explore the three endpoints or [download the OpenAPI JSON](http://localhost:3000/api/openapi.json) to import into an API client.
+
 ![Signal shows the final week shaded on the trend chart and the Search warning alongside it.](docs/images/desktop.png)
 
 <details>
@@ -74,8 +76,12 @@ NestJS loads and cleans the file once at startup. Keeping 240 readings in memory
 | [Shared types](backend/src/usage/usage.types.ts) and [API client](frontend/src/api.ts) | Keep TypeScript response shapes consistent across the API and UI |
 | [React page](frontend/src/App.tsx) and [components](frontend/src/components) | Coordinate filters, Recharts trends, alerts, sorting, empty results and retries |
 
+## Explore the API
+
+In [Swagger UI](http://localhost:3000/api/docs), expand `GET /api/summary`, select **Try it out**, leave `service` set to `search` and choose **Execute**. The response should show 6,930,654 requests and one alert. Clear `service` to include all eight services.
+
 <details>
-<summary><strong>API reference and example response</strong></summary>
+<summary>Endpoint reference and example response</summary>
 
 | GET endpoint | Returns |
 | --- | --- |
@@ -114,7 +120,7 @@ The unfiltered [summary](http://localhost:3000/api/summary) should report **44,8
 | --- | --- |
 | `npm test` | 22 Jest tests for [cleaning](backend/src/usage/data-cleaner.spec.ts), [calculations, thresholds and filters](backend/src/usage/usage.service.spec.ts) |
 | `npm run build` | Compile the backend, copy the dataset and build the type-checked frontend |
-| `npm run test:e2e` | 11 [Playwright checks](tests/dashboard.spec.ts) covering the UI, API, mobile layouts, failure recovery and a basic axe accessibility scan |
+| `npm run test:e2e` | 13 Playwright checks covering the [dashboard and API](tests/dashboard.spec.ts), mobile layouts, recovery, accessibility and [Swagger](tests/swagger.spec.ts) |
 
 For browser tests, run `npm test` first, then `npx playwright install chromium` once. To use installed Chrome instead, set `$env:PW_CHANNEL='chrome'` in PowerShell. The suite can start the dashboard itself.
 
