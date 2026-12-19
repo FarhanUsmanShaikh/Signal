@@ -134,6 +134,6 @@ After deployment, check that `/api/services` returns eight names, open `/api/doc
 
 ## What I would change
 
-Request volume dips on weekends. With more history, I would compare each service with its own past performance on the same weekday. That would help reveal gradual slowdowns that never cross the doubling threshold.
+Since the services get fewer requests on weekends, I would compare each day's performance with the same day in previous weeks. This would help spot small performance issues before they become bigger problems.
 
 **Development note.** I used Codex to inspect the data, build and refine the dashboard, and run the checks above.
