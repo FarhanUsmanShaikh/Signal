@@ -67,7 +67,7 @@ The [cleaner](backend/src/usage/data-cleaner.ts) returns **240 daily readings fr
 
 ## How it works
 
-NestJS loads and cleans the file once at startup. Keeping 240 readings in memory makes filtering inexpensive. React requests readings and summaries together through Vite using the same filters. Search waits 240 ms after typing and cancels stale requests.
+NestJS loads and cleans the file once at startup. Keeping 240 readings in memory makes filtering inexpensive. React requests readings and summaries together from `/api` using the same filters. Search waits 240 ms after typing and cancels stale requests.
 
 | Where to look | Responsibility |
 | --- | --- |
@@ -123,6 +123,14 @@ The unfiltered [summary](http://localhost:3000/api/summary) should report **44,8
 | `npm run test:e2e` | 13 Playwright checks covering the [dashboard and API](tests/dashboard.spec.ts), mobile layouts, recovery, accessibility and [Swagger](tests/swagger.spec.ts) |
 
 For browser tests, run `npm test` first, then `npx playwright install chromium` once. To use installed Chrome instead, set `$env:PW_CHANNEL='chrome'` in PowerShell. The suite can start the dashboard itself.
+
+## Deploy to Vercel
+
+Import the GitHub repository as **one project** and leave the root directory at `./`. Keep the default install, build and output settings. No environment variables or database are required.
+
+[vercel.json](vercel.json) uses [Vercel Services](https://vercel.com/docs/services) (beta) to send `/api/*` to NestJS and all other requests to the Vite frontend. Both use the same domain. Locally, `npm start` uses Vite's proxy for the same paths.
+
+After deployment, check that `/api/services` returns eight names, open `/api/docs` and run the Search summary. Verify that the dashboard loads in a private browser window before sharing the link.
 
 ## What I would change
 

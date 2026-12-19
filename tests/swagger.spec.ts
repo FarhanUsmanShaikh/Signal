@@ -35,7 +35,7 @@ test('OpenAPI covers the dashboard endpoints, filters and response examples', as
 });
 
 test('Swagger UI can execute a filtered summary against the backend', async ({ page }) => {
-  await page.goto('http://localhost:3000/api/docs');
+  await page.goto('/api/docs');
   const summary = page.locator('.opblock').filter({ hasText: '/api/summary' });
   await summary.locator('.opblock-summary-control').click();
   await summary.getByRole('button', { name: 'Try it out' }).click();

@@ -2,7 +2,7 @@ import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ApiUsageFilters, summarySchema, usageSchema } from './usage.docs';
 import { UsageService } from './usage.service';
-import { Filters } from './usage.types';
+import type { Filters } from './usage.types';
 
 @ApiTags('Service health')
 @Controller('api')
